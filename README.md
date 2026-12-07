@@ -1,159 +1,305 @@
-# Docker Tutorial 🐳
+<div align="center">
 
-A hands-on, step-by-step Docker tutorial that starts with a 10-line FastAPI "hello world" and ends with a full **multi-container RAG chatbot** for a telecom customer-care use case. Each numbered folder introduces one Docker concept and builds on the previous one. Built with **FastAPI**, **Redis**, **Streamlit**, **LangChain + Groq**, **ChromaDB**, and **Sentence Transformers**.
+<h1>🐳 Container Learning Lab</h1>
+
+<h3>A hands-on journey through Docker &amp; Docker Compose</h3>
+
+<p>
+  <a href="https://www.docker.com/"><img alt="Docker: Containerization" src="https://img.shields.io/badge/Docker-Containerization-2496ED?logo=docker&amp;logoColor=white"></a>
+  <a href="https://docs.docker.com/compose/"><img alt="Docker Compose: Multi-container" src="https://img.shields.io/badge/Docker%20Compose-Multi--container-1D63ED?logo=docker&amp;logoColor=white"></a>
+  <a href="https://www.python.org/"><img alt="Python and FastAPI" src="https://img.shields.io/badge/Python-FastAPI-3776AB?logo=python&amp;logoColor=white"></a>
+</p>
+
+<p><strong>From your first API container to a complete, multi-service RAG application.</strong></p>
+
+<p><a href="#learning-path">Learning path</a> · <a href="#windows-setup-wsl-2--docker-desktop">Windows setup</a> · <a href="#run-the-chapters">Run the chapters</a></p>
+
+</div>
+
+Learn Docker by building up from a small FastAPI service to a multi-container retrieval-augmented generation (RAG) application. Each numbered chapter focuses on a practical container concept; the final project combines **FastAPI**, **Redis**, **Streamlit**, **ChromaDB**, **Sentence Transformers**, and **Groq**.
+
+> **Learning path:** start with the local API, containerize it, improve its build and persistence, then compose services into complete applications.
 
 ---
 
-## Tutorial Roadmap
+## Contents
 
-| Folder | Concept | What you learn |
-|---|---|---|
-| `0-hello-api` | Baseline | A FastAPI app that can run locally or in its own Docker image |
-| `1-hello-api-docker` | Dockerfile basics | `FROM`, `WORKDIR`, `COPY`, `RUN`, `CMD`; build and run your first image |
-| `2-layer-caching` | Layer caching | Copy `requirements.txt` before the code so rebuilds stay fast |
-| `3-volumes` | Volumes | Persist a counter file outside the container with `-v` |
-| `4-multi-stage-builds` | Multi-stage builds | Run tests in a builder stage and ship a lean runtime image |
-| `5-docker-compose` | Docker Compose | FastAPI + Redis wired together with networks, volumes and `depends_on` |
-| `6-telecom-rag` | Capstone project | Streamlit app + embedding service + ChromaDB, with an optional GPU profile |
+- [Learning path](#learning-path)
+- [Windows setup: WSL 2 + Docker Desktop](#windows-setup-wsl-2--docker-desktop)
+- [Prerequisites](#prerequisites)
+- [Run the chapters](#run-the-chapters)
+- [Capstone: Telecom RAG chatbot](#capstone-telecom-rag-chatbot)
+- [Architecture](#architecture)
+- [Docker concepts](#docker-concepts)
+- [Useful commands](#useful-commands)
 
 ---
 
-## Getting Started
+## Learning path
 
-### Prerequisites
+| Chapter | Directory | Focus | Outcome |
+|---:|---|---|---|
+| 0 | `00-api-baseline` | Baseline | A minimal FastAPI app to run locally; this chapter has no `Dockerfile`. |
+| 1 | `01-container-basics` | Dockerfile fundamentals | Build and run an API image using `FROM`, `WORKDIR`, `COPY`, `RUN`, and `CMD`. |
+| 2 | `02-build-cache` | Build cache | Order Dockerfile instructions to reuse the dependency-install layer. |
+| 3 | `03-volume-persistence` | Persistent data | Keep a file-backed request counter in a named volume. |
+| 4 | `04-multi-stage-build` | Multi-stage builds | Run tests in a build stage and copy only runtime dependencies into the final image. |
+| 5 | `05-compose-services` | Compose | Connect a FastAPI API to Redis with service discovery and a persistent volume. |
+| 6 | `06-rag-capstone` | Capstone | Run a Streamlit RAG app, embedding API, and ChromaDB; optionally use GPU embeddings. |
 
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (includes Docker Compose v2)
-- [Groq](https://console.groq.com/keys) API Key (only for `6-telecom-rag`)
-- Python `>= 3.12` and [uv](https://docs.astral.sh/uv/) (only if you want to run `0-hello-api` locally)
-- NVIDIA GPU + [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/) (optional, GPU embeddings only)
+---
 
-### Steps 0 to 4: Single-container images
+## Windows setup: WSL 2 + Docker Desktop
 
-```bash
-# Build and run each chapter's separate image from its folder.
-# 0. Baseline API
-cd 0-hello-api
-docker build -t docker-basics:chapter-0 .
-docker run --rm -p 8000:8000 docker-basics:chapter-0
+On Windows, install and configure **WSL 2 with Ubuntu first**, then install Docker Desktop and enable its WSL integration. The commands below are run in **PowerShell** unless noted.
 
-# Stop the running container with Ctrl+C before starting the next one on port 8000.
-# 1. Dockerfile basics
-cd ../1-hello-api-docker
-docker build -t docker-basics:chapter-1 .
-docker run --rm -p 8000:8000 docker-basics:chapter-1
+***
 
-# 2. Layer caching
-cd ../2-layer-caching
-docker build -t docker-basics:chapter-2 .
-docker run --rm -p 8000:8000 docker-basics:chapter-2
+### 1. Install WSL 2 and Ubuntu
 
-# 3. Persist data with a volume
-cd ../3-volumes
-docker build -t docker-basics:chapter-3 .
-docker run --rm -p 8000:8000 -v counter-data:/data docker-basics:chapter-3
+Check that your Windows version meets the [Docker Desktop system requirements](https://docs.docker.com/desktop/setup/install/windows-install/#system-requirements) and that hardware virtualization is enabled in your PC's BIOS/UEFI. Open PowerShell **as Administrator** and install WSL with Ubuntu:
 
-# 4. Multi-stage build (tests run during the build)
-cd ../4-multi-stage-builds
-docker build -t docker-basics:chapter-4 .
+```powershell
+wsl --install -d Ubuntu
 ```
 
-Open [http://localhost:8000/docs](http://localhost:8000/docs) to try the API.
+Restart Windows if prompted. Launch **Ubuntu** from the Start menu and create your Linux username and password when asked. Then, in PowerShell, update WSL, make WSL 2 the default for future distributions, and check Ubuntu's version:
 
-### Step 5: FastAPI + Redis with Compose
+```powershell
+wsl --update
+wsl --set-default-version 2
+wsl --list --verbose
+```
 
-```bash
-cd 5-docker-compose
+Confirm that the `Ubuntu` row shows version `2`. If it shows version `1`, convert it with `wsl --set-version Ubuntu 2` and check again.
+
+***
+
+### 2. Install and configure Docker Desktop
+
+1. Download and install [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/). Use the WSL 2 backend if the installer asks which backend to use.
+2. Start Docker Desktop from the Windows Start menu. In **Settings → General**, enable **Use the WSL 2 based engine** if it is not already enabled, then select **Apply**.
+3. In **Settings → Resources → WSL Integration**, enable **Ubuntu** and select **Apply**. If WSL Integration is not shown, switch Docker Desktop to **Linux containers**.
+
+When using Docker Desktop's WSL integration, do not separately install Docker Engine inside Ubuntu; the Desktop-managed engine provides the Docker CLI and daemon connection.
+
+***
+
+### 3. Verify the installation
+
+Wait until Docker Desktop reports that it is running, then run these commands in PowerShell:
+
+```powershell
+docker --version
+docker compose version
+docker run --rm hello-world
+```
+
+To verify that Ubuntu can use Docker too, open Ubuntu (or run `wsl -d Ubuntu`) and run `docker --version` and `docker compose version` there. For troubleshooting and additional setup details, see Microsoft's [WSL installation guide](https://learn.microsoft.com/en-us/windows/wsl/install) and Docker's [WSL 2 integration guide](https://docs.docker.com/desktop/features/wsl/).
+
+---
+
+## Prerequisites
+
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) on Windows or macOS, or Docker Engine with the Compose v2 plugin on Linux.
+- Python 3.12 or later only to run chapter 0 locally. The containerized chapters build their runtime images with Docker.
+- A [Groq API key](https://console.groq.com/keys) to generate answers in the chapter 6 chatbot.
+- An NVIDIA GPU and [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/) only for the optional GPU embedding service.
+
+---
+
+## Run the chapters
+
+Run the following commands from the repository root unless a step says otherwise. Stop a foreground server with `Ctrl+C` before starting another chapter that uses the same host port. Directory-change commands use shell-neutral paths; activate the Python environment with the command for your platform.
+
+***
+
+### Chapter 0 — Run the API locally
+
+This baseline is not containerized. Create and activate a virtual environment in `00-api-baseline`, then install the requirements and launch the app:
+
+```powershell
+cd 00-api-baseline
+python -m venv .venv
+```
+
+Activate the environment using the command for your shell.
+
+```powershell
+# Windows PowerShell
+.\.venv\Scripts\Activate.ps1
+```
+
+```sh
+# macOS/Linux
+source .venv/bin/activate
+```
+
+Then start the API:
+
+```powershell
+python -m pip install -r requirements.txt
+python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000
+```
+
+***
+
+### Chapters 1–4 — Build and run single-container examples
+
+Each chapter has its own build context. From the repository root, enter the chapter directory before building.
+
+**Chapter 1 — Dockerfile fundamentals**
+
+```powershell
+cd 01-container-basics
+docker build -t container-lab:chapter-1 .
+docker run --rm -p 8000:8000 container-lab:chapter-1
+```
+
+**Chapter 2 — Layer caching**
+
+```powershell
+cd 02-build-cache
+docker build -t container-lab:chapter-2 .
+docker run --rm -p 8000:8000 container-lab:chapter-2
+```
+
+**Chapter 3 — Persistent volume**
+
+```powershell
+cd 03-volume-persistence
+docker build -t container-lab:chapter-3 .
+docker run --rm -p 8000:8000 -v counter-data:/data container-lab:chapter-3
+```
+
+Call `http://localhost:8000/count` to increment the counter. The `counter-data` volume keeps the counter when the container is removed and recreated.
+
+**Chapter 4 — Multi-stage build and test gate**
+
+```powershell
+cd 04-multi-stage-build
+docker build -t container-lab:chapter-4 .
+docker run --rm -p 8000:8000 container-lab:chapter-4
+```
+
+The image build runs `test_main.py`; a failed test fails the build. After a successful build, the command above starts the runtime image.
+
+The APIs expose `/` and `/health`; chapters 3 and 5 also expose `/count`. Open [http://localhost:8000/docs](http://localhost:8000/docs) for the interactive FastAPI documentation when a chapter's API is running.
+
+***
+
+### Chapter 5 — FastAPI and Redis with Compose
+
+```powershell
+cd 05-compose-services
 docker compose up --build
-
-# Hit the counter a few times, then restart: the count survives
-curl http://localhost:8000/count
-docker compose down && docker compose up
 ```
 
-Compose builds the API image as `docker-basics:chapter-5`. Change the host port with `API_PORT=9000 docker compose up`.
+In another terminal or browser, visit [http://localhost:8000/count](http://localhost:8000/count) to increment the Redis-backed counter.
 
-### Step 6: Telecom RAG chatbot
+Stop the stack with `Ctrl+C`, then run `docker compose down` and `docker compose up` from `05-compose-services` to confirm that the Redis data survives container recreation. Compose builds the API image as `container-lab:chapter-5`; Redis data is stored in the `redis-data` named volume. The default host port is `8000`; set `API_PORT` before starting Compose to change it:
 
-```bash
-cd 6-telecom-rag
+```powershell
+# Windows PowerShell
+$env:API_PORT = "9000"
+```
 
-# Configure environment
+```sh
+# macOS/Linux
+export API_PORT=9000
+```
+
+***
+
+### Chapter 6 — Telecom RAG chatbot
+
+From the repository root, create the local environment file and add your Groq key. Do not commit the populated `.env` file.
+
+```powershell
+cd 06-rag-capstone
 cp rag-app/.env.example rag-app/.env
-# Edit rag-app/.env and add your GROQ_API_KEY
+```
 
-# Build and start all three services
+Edit `rag-app/.env` and replace the example value with your key:
+
+```dotenv
+GROQ_API_KEY=your_groq_api_key
+```
+
+Build and start all three services:
+
+```powershell
 docker compose up --build
+```
 
-# In a second terminal: load the data into ChromaDB (run once)
+In a second terminal opened in `06-rag-capstone`, ingest the sample FAQ, support tickets, and guide PDF into ChromaDB. Run these once after starting the services, and again if the source data changes:
+
+```powershell
 docker compose run --rm rag-app python -m src.ingest.faq
 docker compose run --rm rag-app python -m src.ingest.tickets
 docker compose run --rm rag-app python -m src.ingest.pdf
 ```
 
-Open [http://localhost:8501](http://localhost:8501) and start chatting.
-Compose builds the application images as `telecom-embeddings:cpu` and `telecom-rag-app:v1`; ChromaDB uses its published image. The GPU profile builds `telecom-embeddings:gpu` instead.
+Open [http://localhost:8501](http://localhost:8501) and ask a question after ingestion completes. The app uses the local embedding service and ChromaDB for retrieval, and the Groq API to generate responses.
 
-**With an NVIDIA GPU** (faster embeddings):
+***
 
-```bash
+#### Optional: GPU embeddings
+
+The GPU override configures only the embeddings service to use CUDA. It requires a working NVIDIA container runtime and a compatible GPU.
+
+```powershell
 docker compose -f compose.yaml -f compose.gpu.yaml up --build
 ```
 
+Use the same combined Compose files when running ingestion commands in GPU mode, for example:
+
+```powershell
+docker compose -f compose.yaml -f compose.gpu.yaml run --rm rag-app python -m src.ingest.faq
+```
+
 ---
 
-## Architecture (`6-telecom-rag`)
+## Architecture
 
-```
- Browser ──▶ rag-app (Streamlit :8501)
-                │  ├──▶ embeddings (FastAPI :8001)   all-MiniLM-L6-v2
-                │  ├──▶ chroma     (:8000)           faq · tickets · guides
-                │  └──▶ Groq API                     LLM answer
-                ▼
-          streamed response
-```
+The chapter 6 services communicate over the Compose network using service names. The Streamlit app is published on port `8501`; ChromaDB data persists in the `chroma-data` named volume.
 
-| Service | Image | Role |
+| Service | Image | Responsibility |
 |---|---|---|
-| `rag-app` | `telecom-rag-app:v1` (built from `rag-app/`) | Streamlit UI, retriever and LangChain RAG chain |
-| `embeddings` | `telecom-embeddings:cpu` or `telecom-embeddings:gpu` (built from `embedding-service/`) | Serves `/embed` and `/health` so the model loads once |
-| `chroma` | `chromadb/chroma` | Vector store, data kept in the `chroma-data` volume |
+| `rag-app` | `telecom-rag-app:v1` (built from `rag-app/`) | Streamlit interface, retrieval pipeline, and response generation. |
+| `embeddings` | `telecom-embeddings:cpu` or `telecom-embeddings:gpu` | FastAPI service exposing `/embed` and `/health`; loads `all-MiniLM-L6-v2`. |
+| `chroma` | `chromadb/chroma:latest` | Vector database storing the ingested document chunks. |
 
-The retriever merges three Chroma collections: `faq` (CSV), `tickets` (SQLite) and `guides` (PDF chunks).
-
----
-
-## Docker Concepts Covered
-
-- Writing a minimal, readable `Dockerfile`
-- Ordering instructions for layer caching
-- `.dockerignore` to keep images small
-- Named volumes and bind-mount persistence
-- Multi-stage builds with tests as a build gate
-- BuildKit cache mounts with `uv sync --frozen`
-- Compose services, service-name networking, `depends_on`, `env_file`, `mem_limit`
-- Compose override files (`compose.gpu.yaml`) and GPU device reservations
+The ingestion scripts create three Chroma collections: `faq` from `faq.csv`, `tickets` from `tickets.db`, and `guides` from the telecom guide PDF. The retriever combines these collections when answering questions.
 
 ---
 
-## Example Prompts
+## Docker concepts
 
-| Try asking… | What happens |
-|---|---|
-| *"Why is my mobile internet so slow?"* | Retrieves FAQ + ticket matches and gives troubleshooting steps |
-| *"How do I activate international roaming?"* | Pulls the how-to from the telecom guide PDF |
-| *"I was charged for roaming but had a bundle active"* | Finds similar resolved support tickets |
+- Dockerfile instructions and image build contexts.
+- Dependency-first layer ordering and `.dockerignore`.
+- Named volumes for data that must outlive a container.
+- Multi-stage builds with tests as a build gate.
+- BuildKit cache mounts and frozen `uv` dependency syncs.
+- Compose service-name networking, environment configuration, startup dependencies, and resource limits.
+- Compose override files and NVIDIA GPU device reservations.
 
 ---
 
-## Useful Commands
+## Useful commands
 
-```bash
-docker compose ps               # Running services
-docker compose logs -f rag-app  # Follow logs for one service
-docker compose down             # Stop services, keep volumes
-docker compose down -v          # Stop services and delete volumes
-docker image ls                 # Compare image sizes across steps
+Run these commands from the relevant chapter directory:
+
+```powershell
+docker compose ps                 # List services
+docker compose logs -f rag-app    # Follow the RAG app logs (chapter 6)
+docker compose down               # Stop and remove containers; keep named volumes
+docker compose down -v            # Also remove named volumes and their data
+docker image ls                   # List local images
 ```
 
----
-Copyright©️ Codebasics Inc. All rights reserved.
+> **Data warning:** `docker compose down -v` permanently removes the Compose-managed Redis or ChromaDB volume data for that project.
+
+Follow the chapters in order for a progressive path, or explore a chapter independently when you need a specific Docker example.
+
+
